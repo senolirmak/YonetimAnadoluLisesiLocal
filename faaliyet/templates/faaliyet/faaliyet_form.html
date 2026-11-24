@@ -205,7 +205,7 @@
                                 <option value="{{ ss }}">{{ ss }}</option>
                                 {% endfor %}
                             </select>
-                            <input type="text" id="ogrenciAra" placeholder="Ad/soyad ara…"
+                            <input type="text" id="ogrenciAra" placeholder="Ad/soyad/okul no ara…"
                                    style="padding:5px 8px;border:1px solid #ccc;border-radius:4px;font-size:0.9em;flex:1;min-width:120px;">
                             <button type="button" id="btnTumunuSec"
                                     style="padding:5px 10px;background:#417690;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:0.85em;">
@@ -216,6 +216,19 @@
                                 Temizle
                             </button>
                         </div>
+                        {# Okul numarasıyla hızlı seçim #}
+                        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;">
+                            <label for="okulnoGiris" style="font-size:0.9em;font-weight:600;color:#444;">Okul No ile Ekle:</label>
+                            <input type="text" id="okulnoGiris" inputmode="numeric"
+                                   placeholder="Örn: 125, 348 512"
+                                   title="Birden çok numarayı virgül veya boşlukla ayırabilirsiniz"
+                                   style="padding:5px 8px;border:1px solid #ccc;border-radius:4px;font-size:0.9em;flex:1;min-width:120px;">
+                            <button type="button" id="btnOkulnoEkle"
+                                    style="padding:5px 10px;background:#28a745;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:0.85em;">
+                                Seç
+                            </button>
+                        </div>
+                        <div id="okulnoSonuc" style="font-size:0.85em;margin-top:6px;display:none;"></div>
                     </div>
                     <div style="overflow-y:auto;max-height:480px;">
                         <table class="table" style="margin:0;box-shadow:none;">
@@ -233,7 +246,8 @@
                                 {% for ogr in ogrenciler %}
                                 <tr class="ogr-satir"
                                     data-sinifsube="{{ ogr.sinif }}/{{ ogr.sube }}"
-                                    data-ad="{{ ogr.adi|lower }} {{ ogr.soyadi|lower }}">
+                                    data-ad="{{ ogr.adi|lower }} {{ ogr.soyadi|lower }}"
+                                    data-okulno="{{ ogr.okulno }}">
                                     <td class="center">
                                         <input type="checkbox" name="ogrenciler" value="{{ ogr.pk }}"
                                                class="ogr-chk"
@@ -345,7 +359,7 @@
         const ara = ogrenciAra.value.trim().toLowerCase();
         satirlar.forEach(function (tr) {
             const ssEsles = !ss || tr.dataset.sinifsube === ss;
-            const adEsles = !ara || tr.dataset.ad.includes(ara);
+            const adEsles = !ara || tr.dataset.ad.includes(ara) || tr.dataset.okulno === ara;
             tr.style.display = ssEsles && adEsles ? '' : 'none';
         });
     }
@@ -489,6 +503,51 @@
         document.querySelectorAll('.ogr-chk').forEach(function (c) { c.checked = false; });
         chkHepsi.checked = false;
         sayacGuncelle();
+    });
+
+    /* ── Okul numarasıyla seçim ── */
+    const okulnoGiris = document.getElementById('okulnoGiris');
+    const okulnoSonuc = document.getElementById('okulnoSonuc');
+    const okulnoSatir = {};
+    satirlar.forEach(function (tr) { okulnoSatir[tr.dataset.okulno] = tr; });
+
+    function okulnoIleSec() {
+        const nolar = okulnoGiris.value.split(/[^0-9]+/).filter(Boolean);
+        if (nolar.length === 0) return;
+        const bulunan = [];
+        const bulunamayan = [];
+        nolar.forEach(function (no) {
+            const tr = okulnoSatir[String(parseInt(no, 10))];
+            if (tr) {
+                tr.querySelector('.ogr-chk').checked = true;
+                tr.style.display = '';
+                bulunan.push(tr.children[2].textContent.trim() + ' (' + no + ')');
+            } else {
+                bulunamayan.push(no);
+            }
+        });
+        sayacGuncelle();
+
+        let html = '';
+        if (bulunan.length) {
+            html += '<span style="color:#28a745;">✓ Seçildi: ' + bulunan.join(', ') + '</span>';
+        }
+        if (bulunamayan.length) {
+            html += (html ? '<br>' : '') +
+                '<span style="color:#dc3545;">✕ Aktif öğrenci bulunamadı: ' + bulunamayan.join(', ') + '</span>';
+        }
+        okulnoSonuc.innerHTML = html;
+        okulnoSonuc.style.display = '';
+        okulnoGiris.value = bulunamayan.join(' ');
+        okulnoGiris.focus();
+    }
+
+    document.getElementById('btnOkulnoEkle').addEventListener('click', okulnoIleSec);
+    okulnoGiris.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();   // formu göndermesin
+            okulnoIleSec();
+        }
     });
 
     sayacGuncelle();
