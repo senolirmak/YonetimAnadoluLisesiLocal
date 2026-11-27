@@ -13,7 +13,7 @@ YONETICI_SAYFALARI = (
     "rehber_ogretmenler",
     "ogretmen_ders_listesi",
 )
-UST_YONETICI_SAYFALARI = ("sinif_program", "dersprogrami_yukle", "fet_kopru")
+UST_YONETICI_SAYFALARI = ("sinif_program", "dersprogrami_yukle", "fet_kopru", "ogretmen_ders_devri")
 
 
 class DersProgramiYetkiTests(TestCase):

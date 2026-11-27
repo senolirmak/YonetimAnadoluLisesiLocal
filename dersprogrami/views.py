@@ -20,7 +20,7 @@ from personeldevamsizlik.models import Devamsizlik
 from utility.constants import WEEKDAY_TO_DB as _WEEKDAY_TO_DB
 from veriaktar.forms import DersProgramiImportForm
 
-from .forms import FetPaketYukleForm, FetSonucYukleForm, SinifSubeSecimForm
+from .forms import FetPaketYukleForm, FetSonucYukleForm, OgretmenDersDevriForm, SinifSubeSecimForm
 from .models import DersProgrami, FetYayini
 
 # ─────────────────────────────────────────────
@@ -905,6 +905,64 @@ def dersprogrami_yukle(request):
 # ─────────────────────────────────────────────
 # FET köprüsü — dışa aktar / sonucu içe al
 # ─────────────────────────────────────────────
+
+
+@ust_yonetici_required
+def ogretmen_ders_devri(request):
+    """Aktif programda bir öğretmenin derslerini başka bir öğretmene devretme.
+
+    GET: öğretmenler seçilince önizleme (dersler + çakışmalar); POST: seçilen dersleri devret.
+    İş mantığı: dersprogrami/services/ogretmen_devri.py."""
+    from .services.ogretmen_devri import DersDevriHatasi, devir_onizleme, devri_uygula
+
+    if request.method == "POST":
+        form = OgretmenDersDevriForm(request.POST)
+        if form.is_valid():
+            v = form.cleaned_data
+            try:
+                sonuc = devri_uygula(
+                    v["kaynak"], v["hedef"], request.POST.getlist("dersler"),
+                    v["uygulama_tarihi"], kullanici=request.user,
+                )
+            except DersDevriHatasi as e:
+                messages.error(request, str(e))
+            else:
+                messages.success(
+                    request,
+                    f"{sonuc['devredilen']} ders {v['kaynak'].adi_soyadi} → {v['hedef'].adi_soyadi} "
+                    f"devredildi ({sonuc['uygulama_tarihi']:%d.%m.%Y} itibarıyla"
+                    + (", yeni program sürümü aktif yapıldı)." if sonuc["yeni_surum"] else ")."),
+                )
+                return redirect("ogretmen_ders_devri")
+    else:
+        form = OgretmenDersDevriForm(request.GET or None)
+
+    onizleme, satirlar = None, []
+    if form.is_bound and form.is_valid():
+        onizleme = devir_onizleme(form.cleaned_data["kaynak"], form.cleaned_data["hedef"])
+        # Hata sonrası yeniden gösterimde kullanıcının seçimini koru (ilk açılışta hepsi seçili)
+        secili = (
+            {int(i) for i in request.POST.getlist("dersler") if i.isdigit()}
+            if request.method == "POST" else None
+        )
+        for d in onizleme.dersler:
+            cakisma = onizleme.cakismalar.get(d.pk)
+            satirlar.append({
+                "ders": d,
+                "cakisma": cakisma,
+                "secili": not cakisma and (secili is None or d.pk in secili),
+            })
+
+    return render(request, "dersprogrami/ogretmen_ders_devri.html", {
+        "title": "Öğretmen Ders Devri",
+        "form": form,
+        "onizleme": onizleme,
+        "satirlar": satirlar,
+        "yerinde": bool(
+            onizleme and onizleme.aktif_tarih
+            and form.cleaned_data["uygulama_tarihi"] == onizleme.aktif_tarih
+        ),
+    })
 
 
 @ust_yonetici_required

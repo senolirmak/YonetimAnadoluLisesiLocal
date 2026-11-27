@@ -1,0 +1,127 @@
+{% extends "layouts/base.html" %}
+{% load static %}
+
+{% block title %}{{ title }} - Okul Yönetim Sistemi{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/main.css' %}">
+<style>
+  .dv-not { color: #6c757d; font-size: .9em; margin: .4rem 0 0; }
+  .dv-uyari { background: #fef3c7; border: 1px solid #fcd34d; color: #92400e; border-radius: 6px;
+              padding: .6rem .8rem; margin: .8rem 0; font-size: .92em; }
+  .dv-tablo { width: 100%; border-collapse: collapse; font-size: .9rem; margin-top: .6rem; }
+  .dv-tablo th, .dv-tablo td { border: 1px solid #e5e7eb; padding: .4rem .65rem; text-align: left; }
+  .dv-tablo th { background: #417690; color: #fff; font-weight: 600; }
+  .dv-tablo tr.dv-cakisma td { background: #fee2e2; }
+  .dv-btn { display: inline-block; padding: .45rem 1rem; background: #417690; color: #fff; border: none;
+            border-radius: 5px; font-weight: 600; font-size: .9rem; cursor: pointer; }
+  .dv-btn:hover { background: #345f75; }
+  .dv-btn-tehlike { background: #dc3545; }
+  .dv-btn-tehlike:hover { background: #b02a37; }
+</style>
+
+<div class="container-sm">
+  <div class="card">
+    <div class="card-header">{{ title }}</div>
+    <div class="form-box">
+
+      {% if messages %}
+      <div class="messages">
+        {% for msg in messages %}
+        <div class="alert alert-{{ msg.tags }}">{{ msg }}</div>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      <p class="dv-not" style="margin-top:0">
+        Aktif ders programında bir öğretmenin derslerini başka bir öğretmene devreder. Öğretmenleri
+        seçip <em>Önizle</em> deyin; devredilecek dersleri işaretleyip onaylayın.
+      </p>
+
+      <form method="get">
+        {% for alan in form %}
+        <div class="form-row">
+          <label for="{{ alan.id_for_label }}">{{ alan.label }}</label>
+          {{ alan }}
+          {% if alan.errors %}<span class="error">{{ alan.errors }}</span>{% endif %}
+          {% if alan.help_text %}<p class="dv-not">{{ alan.help_text }}</p>{% endif %}
+        </div>
+        {% endfor %}
+        {% for hata in form.non_field_errors %}<div class="alert alert-error">{{ hata }}</div>{% endfor %}
+        <button type="submit" class="dv-btn">Önizle</button>
+      </form>
+
+      {% if onizleme %}
+      <hr>
+      {% with kaynak=form.cleaned_data.kaynak hedef=form.cleaned_data.hedef tarih=form.cleaned_data.uygulama_tarihi %}
+      <h3 style="font-size:1.02rem;font-weight:700;margin-top:1rem">
+        {{ kaynak.adi_soyadi }} → {{ hedef.adi_soyadi }}
+      </h3>
+      <p class="dv-not">Aktif program: {{ onizleme.aktif_tarih|date:"d.m.Y"|default:"—" }}</p>
+
+      {% if not satirlar %}
+      <p class="dv-not">{{ kaynak.adi_soyadi }} için aktif programda ders yok.</p>
+      {% else %}
+        {% if onizleme.aktif_tarih and tarih < onizleme.aktif_tarih %}
+        <div class="dv-uyari">Devir tarihi aktif programın tarihinden önce olamaz.</div>
+        {% elif yerinde %}
+        <div class="dv-uyari">
+          Devir tarihi aktif programın tarihiyle aynı: dersler aktif sürümde <strong>yerinde</strong>
+          değiştirilir ve bu sürümün başından ({{ onizleme.aktif_tarih|date:"d.m.Y" }}) itibaren
+          geçerli olur. Ek ders ve ders defteri gibi geçmiş kayıtlar da yeni öğretmene geçmiş
+          görünür. Yalnızca hatalı yüklenmiş bir programı düzeltirken kullanın.
+        </div>
+        {% else %}
+        <p class="dv-not">
+          {{ tarih|date:"d.m.Y" }} tarihli yeni bir program sürümü oluşturulup aktif yapılacak;
+          bu tarihten önceki günler {{ kaynak.adi_soyadi }} adına kalır.
+        </p>
+        {% endif %}
+        {% if onizleme.cakismalar %}
+        <div class="dv-uyari">
+          {{ hedef.adi_soyadi }} kırmızı satırlardaki saatlerde başka bir derse giriyor; bu dersler
+          devredilemez.
+        </div>
+        {% endif %}
+
+        <form method="post" onsubmit="return confirm('Seçilen dersler devredilsin mi?');">
+          {% csrf_token %}
+          <input type="hidden" name="kaynak" value="{{ kaynak.pk }}">
+          <input type="hidden" name="hedef" value="{{ hedef.pk }}">
+          <input type="hidden" name="uygulama_tarihi" value="{{ tarih|date:'Y-m-d' }}">
+          <table class="dv-tablo">
+            <thead>
+              <tr>
+                <th><input type="checkbox" checked
+                     onclick="document.querySelectorAll('input[name=dersler]:not(:disabled)').forEach(c => c.checked = this.checked)"></th>
+                <th>Gün</th><th>Saat</th><th>Ders</th><th>Sınıf/Şube</th><th>Çakışma</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for s in satirlar %}
+              <tr{% if s.cakisma %} class="dv-cakisma"{% endif %}>
+                <td><input type="checkbox" name="dersler" value="{{ s.ders.pk }}"
+                     {% if s.secili %}checked{% endif %}{% if s.cakisma %} disabled{% endif %}></td>
+                <td>{{ s.ders.get_gun_display }}</td>
+                <td>{{ s.ders.ders_saati.derssaati_no|default:"—" }}</td>
+                <td>{{ s.ders.ders_adi|default:"—" }}</td>
+                <td>{{ s.ders.sinif_sube|default:"—" }}</td>
+                <td>{% if s.cakisma %}{{ s.cakisma.ders_adi }} — {{ s.cakisma.sinif_sube }}{% endif %}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          <p class="dv-not">
+            Yalnızca ders programı değişir: nöbet görevleri ve geçmiş ders defteri kayıtları
+            olduğu gibi kalır.
+          </p>
+          <button type="submit" class="dv-btn dv-btn-tehlike" style="margin-top:.6rem">Seçilen Dersleri Devret</button>
+        </form>
+      {% endif %}
+      {% endwith %}
+      {% endif %}
+
+    </div>
+  </div>
+</div>
+{% endblock %}
