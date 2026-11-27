@@ -93,6 +93,7 @@ DERS_PROGRAMI_MENUSU_SAYFALARI = {
     "sinif_program",
     "fet_kopru",
     "fet_gelen_detay",
+    "ogretmen_ders_devri",
     "sinif_ogretmenleri",
     "haftalik_ders_programi",
     "dersdefteri:ders_listesi",

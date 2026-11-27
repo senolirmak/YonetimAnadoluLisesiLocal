@@ -13,6 +13,7 @@
     <a href="{% url 'sinif_ogretmenleri' %}" style="--renk:#20c997;"{% if s == 'sinif_ogretmenleri' %} class="aktif"{% endif %}>Sınıfta Ders Listesi</a>
     {% if is_tarih_degistirebilir %}
     <a href="{% url 'fet_kopru' %}" style="--renk:#fd7e14;"{% if s == 'fet_kopru' %} class="aktif"{% endif %}>FET Köprüsü</a>
+    <a href="{% url 'ogretmen_ders_devri' %}" style="--renk:#dc3545;"{% if s == 'ogretmen_ders_devri' %} class="aktif"{% endif %}>Öğretmen Ders Devri</a>
     {% endif %}
 
     <div class="gm-baslik">Ders Defteri</div>
