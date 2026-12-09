@@ -291,12 +291,10 @@ def nobetci_ders_doldurma_istatistik(request):
         raise PermissionDenied
 
     # ── Aktif nöbet tarifesi ──────────────────────────────────────
-    aktif_gorev_tarihi = (
-        NobetGorevi.objects.filter(arsivlendi=False)
-        .order_by("-uygulama_tarihi")
-        .values_list("uygulama_tarihi", flat=True)
-        .first()
-    )
+    # Diğer nöbet ekranlarıyla aynı kaynak: AktifVeriKonfigurasyonu'ndaki aktif liste
+    # (tanımlı değilse arşivlenmemiş en güncel liste) — bkz. NobetGoreviQuerySet.aktif.
+    aktif_gorevler = NobetGorevi.objects.aktif()
+    aktif_gorev_tarihi = aktif_gorevler.values_list("uygulama_tarihi", flat=True).first()
 
     GUN_TR = {
         "Monday": "Pazartesi", "Tuesday": "Salı", "Wednesday": "Çarşamba",
@@ -328,8 +326,10 @@ def nobetci_ders_doldurma_istatistik(request):
     toplam_atanamayan = atanamayan_qs.count()
 
     # ── Aktif nöbet programındaki öğretmenleri grupla ─────────────
+    # Listede kalmış ama artık görevde olmayan (izinli, dış görevde, ayrılmış vb.)
+    # personel nöbet tutmadığından sayılmaz.
     gorevler = (
-        NobetGorevi.objects.filter(uygulama_tarihi=aktif_gorev_tarihi)
+        aktif_gorevler.filter(ogretmen__personel__durum="Görevde")
         .select_related("ogretmen__personel")
         .order_by("ogretmen__personel__adi_soyadi", "nobet_gun")
     )

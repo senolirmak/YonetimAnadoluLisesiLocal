@@ -603,3 +603,35 @@ class OgretmenSayfalariTestCase(TestCase):
         })
         self.assertContains(resp, "Ayşe Kaya")
         self.assertNotContains(resp, "Kayıtlı nöbet listesi bulunamadı")
+
+    def test_istatistik_gorevde_olmayan_nobetciyi_saymaz(self):
+        """Nöbet listesinde kalmış ama izinli olan öğretmen aktif nöbetçi sayılmaz."""
+        gorevde = nobet_ogretmen_olustur(personel=personel_olustur(adi_soyadi="Ali Yılmaz"))
+        izinli = nobet_ogretmen_olustur(
+            personel=personel_olustur(adi_soyadi="Ayşe Kaya", durum="Aylıksız İzinli")
+        )
+        nobet_gorevi_olustur(ogretmen=gorevde, nobet_gun="Monday")
+        nobet_gorevi_olustur(ogretmen=izinli, nobet_gun="Friday")
+
+        self.client.force_login(kullanici_olustur("mudur_yardimcisi", superuser=True))
+        resp = self.client.get(reverse("nobetci_ders_doldurma_istatistik"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual([s["adi_soyadi"] for s in resp.context["satirlar"]], ["Ali Yılmaz"])
+
+    def test_istatistik_aktif_nobet_listesini_kullanir(self):
+        """Daha yeni bir liste yüklenmiş ama aktif yapılmamışsa aktif liste sayılır."""
+        eski = datetime.date(2025, 9, 1)
+        nobet_gorevi_olustur(
+            ogretmen=nobet_ogretmen_olustur(personel=personel_olustur(adi_soyadi="Ali Yılmaz")),
+            uygulama_tarihi=eski,
+        )
+        nobet_gorevi_olustur(
+            ogretmen=nobet_ogretmen_olustur(personel=personel_olustur(adi_soyadi="Ayşe Kaya")),
+            uygulama_tarihi=datetime.date(2025, 10, 1),
+        )
+        set_aktif_tarih("nobet_listesi", eski)
+
+        self.client.force_login(kullanici_olustur("mudur_yardimcisi", superuser=True))
+        resp = self.client.get(reverse("nobetci_ders_doldurma_istatistik"))
+        self.assertEqual(resp.context["aktif_gorev_tarihi"], eski)
+        self.assertEqual([s["adi_soyadi"] for s in resp.context["satirlar"]], ["Ali Yılmaz"])
