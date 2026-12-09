@@ -366,6 +366,7 @@ def fet_iceri_aktar(dosya, uygulama_tarihi, kullanici=None) -> dict:
     from django.db import transaction
 
     from dersprogrami.models import DersProgrami
+    from nobet.services.ders_gorevlileri import ders_gorevlilerine_ogretmen_kaydi_ac
     from okul.models import DersHavuzu, DersSaatleri, Personel, SinifSube, VeriAktarimGecmisi
     from okul.utils import donem_tarihe_gore, get_aktif_donem, get_aktif_egitim_yili
 
@@ -421,6 +422,7 @@ def fet_iceri_aktar(dosya, uygulama_tarihi, kullanici=None) -> dict:
 
     with transaction.atomic():
         DersProgrami.objects.bulk_create(nesneler)
+        ders_gorevlilerine_ogretmen_kaydi_ac(n.ogretmen_id for n in nesneler)
         VeriAktarimGecmisi.objects.create(
             dosya_turu="ders_programi",
             dosya_adi=getattr(dosya, "name", "fet_sonuc.fet"),

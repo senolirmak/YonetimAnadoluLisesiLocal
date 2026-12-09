@@ -17,6 +17,7 @@ from nobet.models import (
     NobetPersonel,
     SinifSube,
 )
+from nobet.services.ders_gorevlileri import ders_gorevlilerine_ogretmen_kaydi_ac
 from okul.models import Brans
 
 
@@ -426,6 +427,7 @@ class EOkulVeriAktar:
                 if objs_to_create:
                     DersProgrami.objects.bulk_create(objs_to_create)
                     status["inserted"] = len(objs_to_create)
+                    ders_gorevlilerine_ogretmen_kaydi_ac(o.ogretmen_id for o in objs_to_create)
 
             status["message"] = (
                 f"Ders programı: {status['inserted']} kayıt eklendi"

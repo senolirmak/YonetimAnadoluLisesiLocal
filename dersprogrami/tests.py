@@ -133,6 +133,17 @@ class FetKopruTestCase(TestCase):
         self.assertEqual(DersProgrami.objects.aktif().filter(uygulama_tarihi=ESKI_TARIH).count(), 7)
         self.assertFalse(DersProgrami.objects.aktif().filter(uygulama_tarihi=YENI_TARIH).exists())
 
+    def test_ice_aktarma_ders_gorevlilerine_ogretmen_kaydi_acar(self):
+        from nobet.models import NobetOgretmen
+
+        dersi_yok = Personel.objects.create(kimlikno="4", adi_soyadi="REHBER HOCA")
+        fet_iceri_aktar(BytesIO(_yerlestir(fet_disa_aktar())), YENI_TARIH)
+        self.assertEqual(
+            set(NobetOgretmen.objects.values_list("personel_id", flat=True)),
+            {self.mat_ogr.pk, self.dil1.pk, self.dil2.pk},
+        )
+        self.assertFalse(NobetOgretmen.objects.filter(personel=dersi_yok).exists())
+
     def test_ayni_tarihte_program_varsa_reddeder(self):
         with self.assertRaises(FetKopruHatasi):
             fet_iceri_aktar(BytesIO(_yerlestir(fet_disa_aktar())), ESKI_TARIH)
