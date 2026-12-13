@@ -126,6 +126,35 @@ class IceAlmaTests(FetYayinTemel):
         yayin.refresh_from_db()
         self.assertEqual(yayin.durum, FetYayini.DURUM_BEKLIYOR)
 
+    def test_uzerine_yaz_eski_kayitlari_degistirir(self):
+        yayin, _ = paket_kaydet(paket(self.fet, tarih=ESKI_TARIH))
+        self.assertEqual(on_kontrol(yayin)["cakisma"]["ders"], 3)
+        sonuc = ice_al(yayin, uzerine_yaz=True)
+        self.assertEqual(sonuc["silinen"]["ders"], 3)
+        self.assertEqual(DersProgrami.objects.filter(uygulama_tarihi=ESKI_TARIH).count(), 3)
+        self.assertEqual(NobetGorevi.objects.filter(uygulama_tarihi=ESKI_TARIH).count(), 3)
+
+    def test_uzerine_yaz_hata_olursa_eski_veri_korunur(self):
+        yayin, _ = paket_kaydet(paket(self.fet, tarih=ESKI_TARIH))
+        yayin.fet_icerik = b"bozuk"
+        yayin.save()
+        with self.assertRaises(Exception):
+            ice_al(yayin, uzerine_yaz=True)
+        self.assertEqual(DersProgrami.objects.filter(uygulama_tarihi=ESKI_TARIH).count(), 3)
+
+    def test_ekrandan_uzerine_yaz_yalniz_onayli_islemle(self):
+        yayin, _ = paket_kaydet(paket(self.fet, tarih=ESKI_TARIH))
+        u = kullanici_olustur("okul_muduru")
+        personel_olustur(user=u)
+        self.client.force_login(u)
+        self.client.post(reverse("fet_gelen_islem", args=[yayin.pk, "ice-al"]))
+        yayin.refresh_from_db()
+        self.assertEqual(yayin.durum, FetYayini.DURUM_BEKLIYOR)
+        self.assertContains(self.client.get(reverse("fet_gelen_detay", args=[yayin.pk])), "üzerine yaz")
+        self.client.post(reverse("fet_gelen_islem", args=[yayin.pk, "uzerine-yaz"]))
+        yayin.refresh_from_db()
+        self.assertEqual(yayin.durum, FetYayini.DURUM_ICE_ALINDI)
+
     def test_sistemde_olmayan_nobetci_atlanir(self):
         nobet = NOBET + [{"gun": "Cuma", "ogretmen": "YABANCI KİŞİ", "yer": "BAHÇE"}]
         yayin, _ = paket_kaydet(paket(self.fet, nobet=nobet))
