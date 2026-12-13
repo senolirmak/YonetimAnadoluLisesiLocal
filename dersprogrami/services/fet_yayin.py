@@ -167,12 +167,23 @@ def on_kontrol(yayin) -> dict:
 
     return {
         "engeller": engeller,
+        "cakisma": cakisma_ozeti(yayin.uygulama_tarihi),
         "uyarilar": uyarilar,
         "eksik_ogretmen": sorted({s.ogretmen for s in okunan.satirlar} - personel),
         "eksik_sube": sorted({s.sube for s in okunan.satirlar} - subeler),
         "eksik_nobetci": sorted({n["ogretmen"] for n in yayin.nobet} - personel),
         "yeni_nobet_yeri": sorted({n["yer"] for n in yayin.nobet if n["yer"]} - yerler),
     }
+
+
+def cakisma_ozeti(uygulama_tarihi) -> dict | None:
+    """Aynı uygulama tarihinde zaten kayıtlı ders programı/nöbet varsa sayılarını döner (yoksa None)."""
+    from dersprogrami.models import DersProgrami
+    from nobet.models import NobetGorevi
+
+    ders = DersProgrami.objects.filter(uygulama_tarihi=uygulama_tarihi).count()
+    nobet = NobetGorevi.objects.filter(uygulama_tarihi=uygulama_tarihi).count()
+    return {"ders": ders, "nobet": nobet} if ders or nobet else None
 
 
 def _nobet_ice_al(nobetler, uygulama_tarihi, kullanici=None) -> dict:
@@ -210,9 +221,14 @@ def _nobet_ice_al(nobetler, uygulama_tarihi, kullanici=None) -> dict:
     return {"eklenen": len(nesneler), "uyarilar": uyarilar}
 
 
-def ice_al(yayin, kullanici=None) -> dict:
-    """Ders programını ve nöbet listesini `uygulama_tarihi` ile yeni sürüm olarak yazar."""
-    from dersprogrami.models import FetYayini
+def ice_al(yayin, kullanici=None, uzerine_yaz=False) -> dict:
+    """Ders programını ve nöbet listesini `uygulama_tarihi` ile yeni sürüm olarak yazar.
+
+    `uzerine_yaz=True` ise aynı tarihli mevcut ders programı ve nöbet kayıtları, yenileri
+    yazılmadan önce (aynı işlem içinde) silinir; hata olursa eski veri olduğu gibi kalır.
+    Çağıran, bunu yalnızca kullanıcı açıkça onayladığında vermelidir."""
+    from dersprogrami.models import DersProgrami, FetYayini
+    from nobet.models import NobetGorevi
 
     if yayin.durum != FetYayini.DURUM_BEKLIYOR:
         raise FetYayinHatasi("Bu paket zaten işlenmiş.")
@@ -220,6 +236,11 @@ def ice_al(yayin, kullanici=None) -> dict:
     dosya.name = f"{yayin.cozum.split('/')[0]}.fet"
     try:
         with transaction.atomic():
+            silinen = None
+            if uzerine_yaz:
+                silinen = cakisma_ozeti(yayin.uygulama_tarihi)
+                DersProgrami.objects.filter(uygulama_tarihi=yayin.uygulama_tarihi).delete()
+                NobetGorevi.objects.filter(uygulama_tarihi=yayin.uygulama_tarihi).delete()
             dp = fet_iceri_aktar(dosya, yayin.uygulama_tarihi, kullanici=kullanici)
             nb = _nobet_ice_al(yayin.nobet, yayin.uygulama_tarihi, kullanici=kullanici)
             yayin.durum = FetYayini.DURUM_ICE_ALINDI
@@ -229,7 +250,8 @@ def ice_al(yayin, kullanici=None) -> dict:
             yayin.save(update_fields=["durum", "isleyen", "islem_zamani", "notlar"])
     except FetKopruHatasi as e:
         raise FetYayinHatasi(str(e)) from None
-    return {"ders": dp["eklenen"], "nobet": nb["eklenen"], "uyarilar": dp["uyarilar"] + nb["uyarilar"]}
+    return {"ders": dp["eklenen"], "nobet": nb["eklenen"], "uyarilar": dp["uyarilar"] + nb["uyarilar"],
+            "silinen": silinen}
 
 
 def aktif_yap(yayin) -> None:

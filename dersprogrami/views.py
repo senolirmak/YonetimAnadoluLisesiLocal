@@ -1146,8 +1146,11 @@ def fet_gelen_islem(request, pk, islem):
         return redirect("fet_gelen_detay", pk=pk)
     yayin = _yayin(pk)
     try:
-        if islem == "ice-al":
-            sonuc = ice_al(yayin, kullanici=request.user)
+        if islem in ("ice-al", "uzerine-yaz"):
+            sonuc = ice_al(yayin, kullanici=request.user, uzerine_yaz=(islem == "uzerine-yaz"))
+            if sonuc["silinen"]:
+                messages.warning(request, f"Aynı tarihli eski kayıtlar silindi: {sonuc['silinen']['ders']} ders kaydı, "
+                                          f"{sonuc['silinen']['nobet']} nöbet görevi.")
             messages.success(request, f"{yayin.uygulama_tarihi:%d.%m.%Y} tarihli yeni sürüm olarak içeri alındı: "
                                       f"{sonuc['ders']} ders kaydı, {sonuc['nobet']} nöbet görevi. "
                                       "Gözden geçirip aktif yapabilirsiniz.")
