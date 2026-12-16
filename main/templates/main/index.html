@@ -133,7 +133,10 @@
                     {% for g in gunun_nobetci_ogrencileri %}
                     <li class="list-item" style="padding:5px 0;border-bottom:1px solid #f1f1f1;display:flex;justify-content:space-between;align-items:center;">
                         <span style="font-size:0.9em;">{{ g.ogrenci.adi }} {{ g.ogrenci.soyadi }}</span>
-                        <span class="badge badge-secondary" style="font-size:0.78em;">{{ g.ogrenci.sinifsube }}</span>
+                        <span style="display:flex;gap:4px;white-space:nowrap;">
+                            <span class="badge badge-secondary" style="font-size:0.78em;" title="Sınıf / Şube">{{ g.ogrenci.sinifsube }}</span>
+                            <span class="badge" style="font-size:0.78em;background-color:#e9ecef;color:#495057;" title="Okul Numarası">No: {{ g.ogrenci.okulno }}</span>
+                        </span>
                     </li>
                     {% endfor %}
                 </ul>
