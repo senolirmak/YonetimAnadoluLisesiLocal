@@ -244,6 +244,30 @@ class YedekBilgisiTestCase(TestCase):
             yedek_servisi.yedek_bilgisi(self.dosya)
 
 
+class YedekGeriYukleKomutuTestCase(TestCase):
+    def setUp(self):
+        self.gecici_dizin = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self._orijinal_backup_dir = yedek_servisi.BACKUP_DIR
+        yedek_servisi.BACKUP_DIR = self.gecici_dizin
+        (self.gecici_dizin / "ornek.dump").write_bytes(yedek_servisi.PG_DUMP_IMZASI + b"-sahte")
+
+    def tearDown(self):
+        yedek_servisi.BACKUP_DIR = self._orijinal_backup_dir
+
+    @patch(
+        "yedekleme.services.yedek_servisi._db_ayarlari",
+        return_value={"ad": "db", "kullanici": "yerel", "sifre": "", "host": "localhost", "port": "5432"},
+    )
+    @patch("yedekleme.services.yedek_servisi.subprocess.run")
+    def test_baska_rolle_alinmis_yedek_icin_sahiplik_atlanir(self, mock_run, _mock_ayar):
+        mock_run.return_value = subprocess.CompletedProcess(args=[], returncode=0, stderr=b"")
+        yedek_servisi.yedek_geri_yukle("ornek.dump")
+        komut = mock_run.call_args.args[0]
+        self.assertIn("--no-owner", komut)
+        self.assertIn("--no-privileges", komut)
+        self.assertIn("--clean", komut)
+
+
 class MevcutDbTabloSayimlariTestCase(TestCase):
     def test_bilinen_tablo_dogru_sayilir_bilinmeyen_atlanir(self):
         Group.objects.create(name="test-grubu-1")
