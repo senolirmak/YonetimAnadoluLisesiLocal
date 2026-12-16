@@ -504,10 +504,15 @@ def yedek_geri_yukle(dosya_adi: str) -> None:
     yol = guvenli_yol(dosya_adi)
     ayar = _db_ayarlari()
 
+    # --no-owner/--no-privileges: yedek başka bir DB rolüyle (örn. üretimdeki
+    # kullanıcıyla) alınmış olabilir; o rol bu sunucuda yoksa her tablo için
+    # "role ... does not exist" hatası çıkar. Nesneler geri yüklemeyi yapan
+    # kullanıcıya ait olur — uygulama zaten bu kullanıcıyla bağlanır.
     komut = _komut_hazirla(
         [
             "pg_restore", "-h", ayar["host"], "-p", ayar["port"],
             "-U", ayar["kullanici"], "-d", ayar["ad"], "--clean", "--if-exists",
+            "--no-owner", "--no-privileges",
         ]
     )
     ortam = {**os.environ, "PGPASSWORD": ayar["sifre"]}
